@@ -410,7 +410,8 @@ class Remind:
         if rruleset._rrule[0]._byweekday and len(rruleset._rrule[0]._byweekday) > 1:
             daynums = set(range(7)) - set(rruleset._rrule[0]._byweekday)
             days = [weekdays[day] for day in daynums]
-            rep.append(f"SKIP OMIT {' '.join(days)}")
+            if days:
+                rep.append(f"SKIP OMIT {' '.join(days)}")
 
         if rruleset._rrule[0]._until:
             rep.append(rruleset._rrule[0]._until.strftime("UNTIL %b %d %Y").replace(" 0", " "))
