@@ -576,7 +576,14 @@ class Remind:
 
         remind.append(Remind._gen_msg(vevent, label, tail))
 
-        return " ".join(remind) + "\n"
+        reminder = " ".join(remind) + "\n"
+        if hasattr(vevent, "rrule") and vevent.rruleset._exdate:  # pylint: disable=protected-access
+            exdates = "".join(
+                f"OMIT {exdate.strftime('%Y-%m-%d')}\n"
+                for exdate in sorted(vevent.rruleset._exdate)  # pylint: disable=protected-access
+            )
+            return f"PUSH-OMIT-CONTEXT\n{exdates}{reminder}POP-OMIT-CONTEXT\n"
+        return reminder
 
     def to_reminders(
         self,
