@@ -476,6 +476,7 @@ class Remind:
         tail: str = "",
         postdate: str = "",
         posttime: str = "",
+        excluded_dates: Iterable[date | datetime] = (),
     ) -> str:
         """Generate a Remind command from the given vevent."""
         remind = ["REM"]
@@ -577,10 +578,14 @@ class Remind:
         remind.append(Remind._gen_msg(vevent, label, tail))
 
         reminder = " ".join(remind) + "\n"
-        if hasattr(vevent, "rrule") and vevent.rruleset._exdate:  # pylint: disable=protected-access
+        all_exdates = list(excluded_dates)
+        if hasattr(vevent, "rrule"):
+            all_exdates.extend(vevent.rruleset._exdate)  # pylint: disable=protected-access
+        exdates = {exdate.strftime("%Y-%m-%d") for exdate in all_exdates}
+        if exdates:
             exdates = "".join(
-                f"OMIT {exdate.strftime('%Y-%m-%d')}\n"
-                for exdate in sorted(vevent.rruleset._exdate)  # pylint: disable=protected-access
+                f"OMIT {exdate}\n"
+                for exdate in sorted(exdates)
             )
             return f"PUSH-OMIT-CONTEXT\n{exdates}{reminder}POP-OMIT-CONTEXT\n"
         return reminder
@@ -599,10 +604,28 @@ class Remind:
         if not hasattr(ical, "vevent_list"):
             return ""
 
-        reminders = [
-            self.to_remind(vevent, label, priority, tags, tail, postdate, posttime)
-            for vevent in ical.vevent_list
-        ]
+        overrides: dict[str, list[date | datetime]] = {}
+        for vevent in ical.vevent_list:
+            if hasattr(vevent, "uid") and hasattr(vevent, "recurrence_id"):
+                overrides.setdefault(str(vevent.uid.value), []).append(vevent.recurrence_id.value)
+
+        reminders = []
+        for vevent in ical.vevent_list:
+            excluded_dates = ()
+            if hasattr(vevent, "uid") and not hasattr(vevent, "recurrence_id"):
+                excluded_dates = overrides.get(str(vevent.uid.value), ())
+            reminders.append(
+                self.to_remind(
+                    vevent,
+                    label,
+                    priority,
+                    tags,
+                    tail,
+                    postdate,
+                    posttime,
+                    excluded_dates,
+                )
+            )
         return "".join(reminders)
 
     def append_vobject(self, ical: Component, filename: str = "") -> str:

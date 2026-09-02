@@ -49,3 +49,36 @@ END:VCALENDAR
         "REM Aug 12 2026 *1 SKIP OMIT Fri Sat Sun AT 15:00 DURATION 0:30 TZ UTC MSG Daily sync\n"
         "POP-OMIT-CONTEXT\n"
     )
+
+
+def test_recurrence_override_excludes_master_occurrence() -> None:
+    calendar = readOne(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:daily-sync
+DTSTART:20260831T130000Z
+DTEND:20260831T133000Z
+RRULE:FREQ=DAILY;COUNT=2
+SUMMARY:Daily sync
+END:VEVENT
+BEGIN:VEVENT
+UID:daily-sync
+RECURRENCE-ID:20260831T130000Z
+DTSTART:20260831T133000Z
+DTEND:20260831T140000Z
+SUMMARY:Daily sync moved
+END:VEVENT
+END:VCALENDAR
+"""
+    )
+
+    result = Remind(localtz="UTC").to_reminders(calendar)
+
+    assert result == (
+        "PUSH-OMIT-CONTEXT\n"
+        "OMIT 2026-08-31\n"
+        "REM Aug 31 2026 *1 UNTIL Sep 1 2026 AT 13:00 DURATION 0:30 TZ UTC MSG Daily sync\n"
+        "POP-OMIT-CONTEXT\n"
+        "REM Aug 31 2026 AT 13:30 DURATION 0:30 TZ UTC MSG Daily sync moved\n"
+    )
